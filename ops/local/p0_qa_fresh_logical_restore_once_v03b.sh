@@ -151,10 +151,14 @@ done
 phase=runtime_settings
 [[ "$(sql_cmd -c "SELECT current_setting('listen_addresses') || '|' || current_setting('cron.launch_active_jobs') || '|' || current_setting('max_worker_processes')" 2>"$logdir/settings.err")" == '|off|0' ]]
 echo QA_OFFLINE_SERVER=READY_CRON_DISABLED
+phase=bootstrap_identity
+[[ "$(sql_cmd -c "SELECT rolname || '|' || rolsuper::text FROM pg_catalog.pg_roles WHERE oid=10" 2>"$logdir/bootstrap.err")" == 'supabase_admin|true' ]]
+echo QA_BOOTSTRAP_IDENTITY=MATCH
 phase=roles
-sql --single-transaction -f - <"$roles" >"$logdir/roles.log" 2>&1
+sql --single-transaction -f - <"$logdir/roles-local.sql" >"$logdir/roles.log" 2>&1
 sql_cmd -c 'ALTER DATABASE postgres OWNER TO postgres' >"$logdir/db-owner.log" 2>&1
 echo QA_ROLE_RESTORE=PASS
+sql_cmd -c "SELECT count(*) FROM pg_catalog.pg_auth_members" >"$logdir/role-membership-count.txt" 2>"$logdir/role-membership.err"
 phase=schema
 docker exec -i "$name" pg_restore --schema-only --exit-on-error --single-transaction --no-tablespaces -h /tmp -p 5432 -U supabase_admin -d postgres <"$archive" >"$logdir/restore.log" 2>&1
 echo QA_SCHEMA_RESTORE=PASS
